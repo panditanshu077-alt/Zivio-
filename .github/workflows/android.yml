@@ -1,1 +1,337 @@
 # Zivio-android
+package com.zivio.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val ZivioPurple = Color(0xFF7654F6)
+private val Ink = Color(0xFF171525)
+private val Muted = Color(0xFF777487)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { ZivioApp() }
+    }
+}
+
+data class VideoPost(
+    val id: Int,
+    val creator: String,
+    val handle: String,
+    val title: String,
+    val category: String,
+    val duration: String,
+    val views: String,
+    val gradient: List<Color>,
+    val isShort: Boolean = false
+)
+
+private val demoPosts = listOf(
+    VideoPost(1, "Aarav Creates", "@aaravcreates", "My simple mobile video setup 🎬", "CREATOR TIPS", "08:42", "12.4K views",
+        listOf(Color(0xFF33206F), Color(0xFF9C5CFF))),
+    VideoPost(2, "Gaming Zone", "@gamingzone", "Clutch moment! 🔥", "GAMING", "00:34", "8.2K views",
+        listOf(Color(0xFF093B4A), Color(0xFF24B8A7)), true),
+    VideoPost(3, "Study With Me", "@studywithme", "A focused study session 📚", "EDUCATION", "15:10", "3.1K views",
+        listOf(Color(0xFF7B3F25), Color(0xFFF0B45B))),
+    VideoPost(4, "Travel Frames", "@travelframes", "A little mountain escape 🏔️", "TRAVEL", "00:27", "21K views",
+        listOf(Color(0xFF14532D), Color(0xFF65C18C)), true)
+)
+
+@Composable
+fun ZivioApp() {
+    var selectedTab by remember { mutableStateOf("Home") }
+    var selectedFeed by remember { mutableStateOf("For You") }
+    var searchText by remember { mutableStateOf("") }
+    var likedIds by remember { mutableStateOf(setOf<Int>()) }
+    var showUpload by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
+
+    MaterialTheme(
+        colorScheme = lightColorScheme(
+            primary = ZivioPurple,
+            onPrimary = Color.White,
+            background = Color(0xFFFAF9FF),
+            surface = Color.White
+        )
+    ) {
+        Scaffold(
+            containerColor = Color(0xFFFAF9FF),
+            bottomBar = {
+                NavigationBar(containerColor = Color.White) {
+                    NavigationBarItem(
+                        selected = selectedTab == "Home",
+                        onClick = { selectedTab = "Home" },
+                        icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
+                        label = { Text("Home") }
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == "Explore",
+                        onClick = { selectedTab = "Explore" },
+                        icon = { Icon(Icons.Default.Explore, contentDescription = "Explore") },
+                        label = { Text("Explore") }
+                    )
+                    NavigationBarItem(
+                        selected = false,
+                        onClick = { showUpload = true },
+                        icon = {
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = "Create",
+                                tint = Color.White,
+                                modifier = Modifier
+                                    .background(ZivioPurple, CircleShape)
+                                    .padding(7.dp)
+                            )
+                        },
+                        label = { Text("Create") }
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == "Activity",
+                        onClick = { selectedTab = "Activity" },
+                        icon = { Icon(Icons.Default.Favorite, contentDescription = "Activity") },
+                        label = { Text("Activity") }
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == "Profile",
+                        onClick = { selectedTab = "Profile" },
+                        icon = { Icon(Icons.Default.Person, contentDescription = "Profile") },
+                        label = { Text("Profile") }
+                    )
+                }
+            }
+        ) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                Header(
+                    onSearch = { showSearch = !showSearch },
+                    onCreate = { showUpload = true }
+                )
+                if (showSearch) {
+                    OutlinedTextField(
+                        value = searchText,
+                        onValueChange = { searchText = it },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        placeholder = { Text("Search creators or videos") },
+                        leadingIcon = { Icon(Icons.Default.Search, null) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                when (selectedTab) {
+                    "Home" -> {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf("For You", "Following", "Shorts").forEach { tab ->
+                                FilterChip(
+                                    selected = selectedFeed == tab,
+                                    onClick = { selectedFeed = tab },
+                                    label = { Text(tab) }
+                                )
+                            }
+                        }
+                        val filtered = demoPosts.filter {
+                            (searchText.isBlank() ||
+                                it.title.contains(searchText, true) ||
+                                it.creator.contains(searchText, true) ||
+                                it.category.contains(searchText, true)) &&
+                                (selectedFeed != "Shorts" || it.isShort)
+                        }
+                        LazyColumn(
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 18.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            items(filtered, key = { it.id }) { post ->
+                                PostCard(
+                                    post = post,
+                                    liked = likedIds.contains(post.id),
+                                    onLike = {
+                                        likedIds = if (likedIds.contains(post.id))
+                                            likedIds - post.id else likedIds + post.id
+                                    }
+                                )
+                            }
+                            if (filtered.isEmpty()) {
+                                item { Text("No videos found. Try another search.", color = Muted) }
+                            }
+                        }
+                    }
+                    "Explore" -> SimplePage(
+                        title = "Explore ZIVIO",
+                        subtitle = "Find your next favourite creator.",
+                        details = listOf("🎮 Gaming", "📚 Education", "😂 Comedy", "🎵 Music", "🌍 Travel", "🎨 Art & creativity")
+                    )
+                    "Activity" -> SimplePage(
+                        title = "Your activity",
+                        subtitle = "Likes and notifications will appear here.",
+                        details = listOf("You're all caught up ✨", "Demo mode: notifications are not connected yet.")
+                    )
+                    "Profile" -> SimplePage(
+                        title = "Your ZIVIO profile",
+                        subtitle = "@yourhandle",
+                        details = listOf("0 followers", "0 following", "Your videos will appear here", "Edit profile — coming next")
+                    )
+                }
+            }
+        }
+
+        if (showUpload) {
+            AlertDialog(
+                onDismissRequest = { showUpload = false },
+                title = { Text("Create on ZIVIO") },
+                text = {
+                    Text("The first version is a UI prototype. Video picking and uploading will be connected in the next development phase.")
+                },
+                confirmButton = {
+                    TextButton(onClick = { showUpload = false }) { Text("Got it") }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun Header(onSearch: () -> Unit, onCreate: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(42.dp).background(ZivioPurple, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text("ZIVIO", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, color = Ink, letterSpacing = 1.2.sp)
+            Text("Create. Share. Discover.", fontSize = 10.sp, color = Muted)
+        }
+        IconButton(onClick = onSearch) { Icon(Icons.Default.Search, contentDescription = "Search", tint = Ink) }
+        IconButton(onClick = onCreate) { Icon(Icons.Default.Send, contentDescription = "Create", tint = ZivioPurple) }
+    }
+}
+
+@Composable
+private fun PostCard(post: VideoPost, liked: Boolean, onLike: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column {
+            Row(
+                Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.size(42.dp).background(
+                        Brush.linearGradient(post.gradient), CircleShape
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(post.creator.take(1), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(post.creator, fontWeight = FontWeight.Bold, color = Ink)
+                    Text(post.handle, fontSize = 12.sp, color = Muted)
+                }
+                Text(post.category, color = ZivioPurple, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+            Box(
+                Modifier.fillMaxWidth().height(if (post.isShort) 280.dp else 190.dp)
+                    .background(Brush.linearGradient(post.gradient)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier.size(58.dp).background(Color.White.copy(alpha = 0.2f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = "Play demo video", tint = Color.White, modifier = Modifier.size(42.dp))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(if (post.isShort) "ZIVIO SHORT" else "ZIVIO VIDEO", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                }
+                Text(
+                    post.duration,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp)
+                        .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 4.dp),
+                    color = Color.White, fontSize = 11.sp
+                )
+            }
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                Text(post.title, fontWeight = FontWeight.Bold, color = Ink, fontSize = 16.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(post.views, color = Muted, fontSize = 12.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onLike) {
+                        Icon(
+                            Icons.Default.Favorite,
+                            contentDescription = "Like",
+                            tint = if (liked) Color(0xFFE54870) else Muted
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(if (liked) "Liked" else "Like", color = if (liked) Color(0xFFE54870) else Muted)
+                    }
+                    TextButton(onClick = {}) { Text("Comment", color = Muted) }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = {}) { Text("Share", color = ZivioPurple) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimplePage(title: String, subtitle: String, details: List<String>) {
+    Column(
+        Modifier.fillMaxSize().padding(22.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text(title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        Text(subtitle, color = Muted)
+        Spacer(Modifier.height(4.dp))
+        details.forEach { item ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White)
+            ) {
+                Text(item, Modifier.padding(18.dp), color = Ink)
+            }
+        }
+    }
+}
